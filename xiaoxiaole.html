@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>消消乐 ✨</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: manipulation;
+    }
+    .game-title {
+      font-size: 2.5rem;
+      color: #fff;
+      text-shadow: 0 0 20px rgba(255,215,0,0.5);
+      margin-bottom: 10px;
+      letter-spacing: 4px;
+    }
+    .score-board {
+      display: flex;
+      gap: 30px;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .score-item {
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(10px);
+      border-radius: 15px;
+      padding: 10px 25px;
+      text-align: center;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .score-label {
+      color: rgba(255,255,255,0.7);
+      font-size: 0.85rem;
+      margin-bottom: 3px;
+    }
+    .score-value {
+      color: #ffd700;
+      font-size: 1.8rem;
+      font-weight: bold;
+      text-shadow: 0 0 10px rgba(255,215,0,0.5);
+    }
+    .mode-select {
+      display: flex;
+      gap: 15px;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .mode-btn {
+      background: linear-gradient(145deg, #667eea, #764ba2);
+      border: none;
+      color: white;
+      padding: 10px 25px;
+      border-radius: 25px;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: all 0.3s;
+      box-shadow: 0 4px 15px rgba(102,126,234,0.4);
+    }
+    .mode-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(102,126,234,0.6); }
+    .mode-btn.active { background: linear-gradient(145deg, #f093fb, #f5576c); box-shadow: 0 4px 20px rgba(245,87,108,0.5); }
+    .grid-container {
+      background: rgba(0,0,0,0.3);
+      border-radius: 20px;
+      padding: 15px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5), inset 0 0 60px rgba(255,255,255,0.05);
+      border: 2px solid rgba(255,255,255,0.1);
+    }
+    .grid {
+      display: grid;
+      gap: 6px;
+    }
+    .cell {
+      width: 50px;
+      height: 50px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      position: relative;
+    }
+    .cell:hover { transform: scale(1.08); z-index: 2; }
+    .cell.selected {
+      transform: scale(1.12);
+      box-shadow: 0 0 20px rgba(255,255,255,0.8), 0 0 30px rgba(255,215,0,0.5);
+      z-index: 3;
+      animation: pulse 0.6s infinite alternate;
+    }
+    @keyframes pulse {
+      from { box-shadow: 0 0 15px rgba(255,255,255,0.6), 0 0 25px rgba(255,215,0,0.4); }
+      to { box-shadow: 0 0 25px rgba(255,255,255,0.9), 0 0 40px rgba(255,215,0,0.7); }
+    }
+    .cell.matched {
+      animation: matchPop 0.3s ease-out forwards;
+    }
+    @keyframes matchPop {
+      0% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.8; }
+      100% { transform: scale(0); opacity: 0; }
+    }
+    .cell.falling {
+      animation: fall 0.3s ease-in;
+    }
+    @keyframes fall {
+      from { transform: translateY(-60px); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .cell.new {
+      animation: spawn 0.4s ease-out;
+    }
+    @keyframes spawn {
+      from { transform: scale(0) rotate(180deg); opacity: 0; }
+      to { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .btn-restart {
+      margin-top: 15px;
+      background: linear-gradient(145deg, #11998e, #38ef7d);
+      border: none;
+      color: white;
+      padding: 12px 35px;
+      border-radius: 30px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      transition: all 0.3s;
+      box-shadow: 0 4px 20px rgba(56,239,125,0.4);
+    }
+    .btn-restart:hover { transform: translateY(-3px); box-shadow: 0 6px 25px rgba(56,239,125,0.6); }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.8);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    .modal.show { display: flex; }
+    .modal-content {
+      background: linear-gradient(145deg, #1a1a2e, #16213e);
+      border-radius: 25px;
+      padding: 40px;
+      text-align: center;
+      border: 2px solid rgba(255,215,0,0.3);
+      box-shadow: 0 0 50px rgba(255,215,0,0.2);
+      max-width: 90vw;
+    }
+    .modal-title {
+      font-size: 2rem;
+      color: #ffd700;
+      margin-bottom: 15px;
+      text-shadow: 0 0 15px rgba(255,215,0,0.5);
+    }
+    .modal-score {
+      font-size: 1.3rem;
+      color: #fff;
+      margin-bottom: 25px;
+    }
+    .modal-btn {
+      background: linear-gradient(145deg, #f093fb, #f5576c);
+      border: none;
+      color: white;
+      padding: 12px 35px;
+      border-radius: 30px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      transition: all 0.3s;
+    }
+    .modal-btn:hover { transform: scale(1.05); }
+    .hint-text {
+      color: rgba(255,255,255,0.6);
+      font-size: 0.9rem;
+      margin-top: 10px;
+    }
+    @media (max-width: 500px) {
+      .cell { width: 40px; height: 40px; font-size: 1.6rem; }
+      .game-title { font-size: 1.8rem; }
+      .score-value { font-size: 1.4rem; }
+      .grid-container { padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <h1 class="game-title">✨ 消消乐 ✨</h1>
+  <div class="score-board">
+    <div class="score-item"><div class="score-label">当前得分</div><div class="score-value" id="score">0</div></div>
+    <div class="score-item"><div class="score-label">目标分数</div><div class="score-value" id="target">3000</div></div>
+    <div class="score-item"><div class="score-label">剩余步数</div><div class="score-value" id="moves">30</div></div>
+  </div>
+  <div class="mode-select">
+    <button class="mode-btn active" data-mode="target">🎯 目标模式</button>
+    <button class="mode-btn" data-mode="endless">♾️ 无限模式</button>
+  </div>
+  <div class="grid-container">
+    <div class="grid" id="grid"></div>
+  </div>
+  <button class="btn-restart" id="restartBtn">🔄 重新开始</button>
+  <p class="hint-text">点击两个相邻的相同emoji即可消除</p>
+  <div class="modal" id="modal">
+    <div class="modal-content">
+      <div class="modal-title" id="modalTitle">🎉 恭喜通关！</div>
+      <div class="modal-score" id="modalScore">得分：0</div>
+      <button class="modal-btn" id="modalBtn">再来一局</button>
+    </div>
+  </div>
+
+  <script>
+    const GRID_SIZE = 8;
+    const EMOJIS = ['🟢', '🔴', '🔵', '🟡', '🟣', '🟠'];
+    const TARGET_SCORE = 3000;
+    const INITIAL_MOVES = 30;
+
+    let grid = [], selected = null, score = 0, moves = INITIAL_MOVES, mode = 'target', animating = false;
+
+    const gridEl = document.getElementById('grid');
+    const scoreEl = document.getElementById('score');
+    const targetEl = document.getElementById('target');
+    const movesEl = document.getElementById('moves');
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalScore = document.getElementById('modalScore');
+
+    function init() {
+      grid = [];
+      selected = null;
+      score = 0;
+      moves = INITIAL_MOVES;
+      animating = false;
+      gridEl.innerHTML = '';
+      gridEl.style.gridTemplateColumns = `repeat(${GRID_SIZE}, 1fr)`;
+      updateUI();
+
+      for (let r = 0; r < GRID_SIZE; r++) {
+        grid[r] = [];
+        for (let c = 0; c < GRID_SIZE; c++) {
+          let emoji;
+          do {
+            emoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+          } while (wouldMatch(r, c, emoji));
+          grid[r][c] = emoji;
+          createCell(r, c, emoji, true);
+        }
+      }
+    }
+
+    function wouldMatch(r, c, emoji) {
+      if (c >= 2 && grid[r][c-1] === emoji && grid[r][c-2] === emoji) return true;
+      if (r >= 2 && grid[r-1][c] === emoji && grid[r-2][c] === emoji) return true;
+      return false;
+    }
+
+    function createCell(r, c, emoji, isNew = false) {
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (isNew ? ' new' : '');
+      cell.textContent = emoji;
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+      cell.addEventListener('click', () => onCellClick(r, c));
+      cell.addEventListener('touchend', (e) => { e.preventDefault(); onCellClick(r, c); });
+      gridEl.appendChild(cell);
+      return cell;
+    }
+
+    function getCell(r, c) {
+      return gridEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+    }
+
+    function updateUI() {
+      scoreEl.textContent = score;
+      targetEl.textContent = mode === 'target' ? TARGET_SCORE : '∞';
+      movesEl.textContent = mode === 'endless' ? '∞' : moves;
+    }
+
+    function onCellClick(r, c) {
+      if (animating || moves <= 0 && mode !== 'endless') return;
+      const cell = getCell(r, c);
+      if (!cell) return;
+
+      if (!selected) {
+        selected = { r, c };
+        cell.classList.add('selected');
+      } else {
+        const prev = getCell(selected.r, selected.c);
+        prev.classList.remove('selected');
+
+        if (selected.r === r && selected.c === c) {
+          selected = null;
+          return;
+        }
+
+        const dr = Math.abs(selected.r - r);
+        const dc = Math.abs(selected.c - c);
+
+        if ((dr === 1 && dc === 0) || (dr === 0 && dc === 1)) {
+          if (grid[selected.r][selected.c] === grid[r][c]) {
+            if (mode !== 'endless') moves--;
+            updateUI();
+            eliminate(selected.r, selected.c, r, c);
+          }
+        }
+        selected = null;
+      }
+    }
+
+    function eliminate(r1, c1, r2, c2) {
+      animating = true;
+      const cell1 = getCell(r1, c1);
+      const cell2 = getCell(r2, c2);
+
+      cell1.classList.add('matched');
+      cell2.classList.add('matched');
+
+      setTimeout(() => {
+        grid[r1][c1] = null;
+        grid[r2][c2] = null;
+        cell1.remove();
+        cell2.remove();
+        score += 20;
+        updateUI();
+        dropAndFill();
+      }, 300);
+    }
+
+    function dropAndFill() {
+      // Drop existing
+      for (let c = 0; c < GRID_SIZE; c++) {
+        let emptyRow = GRID_SIZE - 1;
+        for (let r = GRID_SIZE - 1; r >= 0; r--) {
+          if (grid[r][c] !== null) {
+            if (r !== emptyRow) {
+              grid[emptyRow][c] = grid[r][c];
+              grid[r][c] = null;
+              const cell = getCell(r, c);
+              if (cell) {
+                cell.dataset.r = emptyRow;
+                cell.classList.add('falling');
+              }
+            }
+            emptyRow--;
+          }
+        }
+      }
+
+      // Re-render grid
+      setTimeout(() => {
+        gridEl.innerHTML = '';
+        for (let r = 0; r < GRID_SIZE; r++) {
+          for (let c = 0; c < GRID_SIZE; c++) {
+            if (grid[r][c]) {
+              createCell(r, c, grid[r][c]);
+            }
+          }
+        }
+
+        // Fill new
+        for (let c = 0; c < GRID_SIZE; c++) {
+          for (let r = 0; r < GRID_SIZE; r++) {
+            if (!grid[r][c]) {
+              const emoji = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+              grid[r][c] = emoji;
+              createCell(r, c, emoji, true);
+            }
+          }
+        }
+
+        animating = false;
+        checkGameOver();
+      }, 350);
+    }
+
+    function checkGameOver() {
+      if (mode === 'target' && score >= TARGET_SCORE) {
+        showModal('🎉 恭喜通关！', `得分：${score}`);
+      } else if (mode === 'target' && moves <= 0) {
+        showModal('😢 步数用尽', `得分：${score}`);
+      }
+    }
+
+    function showModal(title, text) {
+      modalTitle.textContent = title;
+      modalScore.textContent = text;
+      modal.classList.add('show');
+    }
+
+    document.getElementById('modalBtn').addEventListener('click', () => {
+      modal.classList.remove('show');
+      init();
+    });
+
+    document.getElementById('restartBtn').addEventListener('click', init);
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        mode = btn.dataset.mode;
+        updateUI();
+        init();
+      });
+    });
+
+    init();
+  </script>
+</body>
+</html>
